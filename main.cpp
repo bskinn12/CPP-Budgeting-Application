@@ -1,6 +1,12 @@
 #include <iostream>
 #include <string>
 #include <limits>
+#include <map>
+#include <iomanip>
+#include <cmath>
+#define CPPHTTPLIB_OPENSSL_SUPPORT
+#include "httplib.h"
+#include "json.hpp"
 #include "Budget.h"
 
 using namespace std;
@@ -12,15 +18,23 @@ int main() {
    int choice = 0;
 
    // Continues displaying the menu until the user exits
-   while (choice != 5) {
+   while (choice != 8) {
       cout << "\n===== 50/30/20 Budgeting Application =====" << endl;
       cout << "1. Enter monthly income" << endl;
       cout << "2. Add expense" << endl;
       cout << "3. View transactions" << endl;
       cout << "4. View budget summary" << endl;
-      cout << "5. Exit" << endl;
+      cout << "5. Convert currency" << endl;
+      cout << "6. Save data" << endl;
+      cout << "7. Load data" << endl;
+      cout << "8. Exit" << endl;
       cout << "\nEnter your choice: ";
       cin >> choice;
+
+      // Prevents an infinite loop if the input stream closes
+      if (cin.eof() && cin.fail()) {
+         break;
+      }
 
       // Checks for invalid menu input
       if (cin.fail()) {
@@ -39,7 +53,7 @@ int main() {
          cin >> amount;
 
          // Checks that the income is valid
-         if (cin.fail() || amount < 0) {
+         if (cin.fail() || !isfinite(amount) || amount < 0) {
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
             cout << "Invalid income amount." << endl;
@@ -70,7 +84,8 @@ int main() {
          cout << "Enter expense amount: $";
          cin >> amount;
 
-         if (cin.fail() || amount <= 0) {
+         // Checks that the expense amount is valid
+         if (cin.fail() || !isfinite(amount) || amount <= 0) {
             cin.clear();
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
             cout << "Invalid expense amount." << endl;
@@ -125,8 +140,94 @@ int main() {
          myBudget.PrintSummary();
       }
 
-      // Exits the application
+      // Allows the user to convert a budget to another currency
       else if (choice == 5) {
+         map<string, double> exchangeRates;
+         double budget;
+         double rate;
+         double convertedBudget;
+         string currencyCode;
+
+         // Connects to the exchange rate API
+         cout << "Fetching live exchange rates from the web..." << endl;
+
+         httplib::Client client("https://api.frankfurter.dev");
+
+         auto res = client.Get("/v1/latest?base=USD");
+
+         // Checks if the API request was successful
+         if (!res) {
+            cout << "Error: Unable to connect to the API." << endl;
+            continue;
+         }
+         else if (res->status != 200) {
+            cout << "Error: HTTP status code " << res->status << endl;
+            continue;
+         }
+
+         // Parses the JSON data and stores the rates in a map
+         try {
+            nlohmann::json data = nlohmann::json::parse(res->body);
+
+            for (auto it = data.at("rates").begin(); it != data.at("rates").end(); ++it) {
+               exchangeRates[it.key()] = it.value().get<double>();
+            }
+         }
+         catch (const nlohmann::json::exception& excpt) {
+            cout << "Error parsing JSON: " << excpt.what() << endl;
+            continue;
+         }
+
+         cout << "Success! Data loaded." << endl;
+
+         // Collects the budget amount
+         cout << "\nEnter your budget in USD: ";
+         cin >> budget;
+
+         // Checks that the budget amount is valid
+         if (cin.fail() || !isfinite(budget) || budget < 0) {
+            cin.clear();
+            cin.ignore(numeric_limits<streamsize>::max(), '\n');
+            cout << "Invalid budget amount." << endl;
+            continue;
+         }
+
+         // Collects the desired currency
+         cout << "Enter the 3-letter currency code to convert to (e.g., EUR, JPY): ";
+         cin >> currencyCode;
+
+         // Checks if the currency exists in the map
+         if (cin.fail() || exchangeRates.find(currencyCode) == exchangeRates.end()) {
+            cout << "Invalid currency code." << endl;
+            continue;
+         }
+
+         // Calculates the converted budget
+         rate = exchangeRates.at(currencyCode);
+         convertedBudget = budget * rate;
+
+         // Displays the results
+         cout << fixed << setprecision(2);
+
+         cout << "\nCurrent USD to " << currencyCode
+              << " exchange rate: " << rate << endl;
+
+         cout << "Your converted budget is: "
+              << convertedBudget << " " << currencyCode << endl;
+      }
+
+      // Saves the current budget to an external text file
+      else if (choice == 6) {
+         myBudget.SaveData();
+      }
+
+      // Loads previously saved budget information
+      else if (choice == 7) {
+         myBudget.LoadData();
+      }
+
+      // Exits the application
+      else if (choice == 8) {
          cout << "Thank you for using the budgeting application!"
               << endl;
       }

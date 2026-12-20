@@ -25,6 +25,10 @@ class Budget {
       // Functions to display financial information
       void PrintTransactions() const;
       void PrintSummary() const;
+
+      // Functions to save and load budget information
+      void SaveData() const;
+      void LoadData();
 };
 
 #endif

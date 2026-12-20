@@ -1,0 +1,4 @@
+4000
+1500 "Needs" "Rent"
+450 "Wants" "Entertainment"
+800 "Savings" "Emergency Fund"

@@ -1,6 +1,10 @@
 #include "Budget.h"
 #include <iostream>
 #include <iomanip>
+#include <fstream>
+#include <stdexcept>
+#include <sstream>
+#include <cmath>
 
 // Sets the user's monthly income
 void Budget::SetIncome(const Income& userIncome) {
@@ -82,4 +86,106 @@ void Budget::PrintSummary() const {
    // Displays totals and remaining balance
    cout << "\nTotal Allocated: $" << GetTotalExpenses() << endl;
    cout << "Remaining Balance: $" << GetRemainingBalance() << endl;
+}
+
+// Saves income and expenses to an external text file
+void Budget::SaveData() const {
+   try {
+      ofstream outFile("data.txt");
+
+      if (!outFile.is_open()) {
+         throw runtime_error("Unable to open data file.");
+      }
+
+      // Saves the monthly income
+      outFile << setprecision(17);
+      outFile << monthlyIncome.GetAmount() << endl;
+
+      // Saves each expense from the vector
+      for (const auto& expense : expenses) {
+         outFile << expense.GetAmount() << " "
+                 << quoted(expense.GetCategory()) << " "
+                 << quoted(expense.GetDescription()) << endl;
+      }
+
+      outFile.close();
+
+      if (outFile.fail()) {
+         throw runtime_error("Unable to save budget data.");
+      }
+
+      cout << "Budget data successfully saved." << endl;
+   }
+   catch (const exception& excpt) {
+      cout << "Error saving data: " << excpt.what() << endl;
+   }
+}
+
+// Loads previously saved income and expenses
+void Budget::LoadData() {
+   try {
+      ifstream inFile("data.txt");
+
+      if (!inFile.is_open()) {
+         throw runtime_error("Unable to open data file.");
+      }
+
+      double amount;
+      string category;
+      string description;
+      string line;
+
+      Income savedIncome;
+      vector<Expense> savedExpenses;
+
+      // Loads the monthly income
+      if (!(inFile >> amount) || !isfinite(amount) || amount < 0) {
+         throw runtime_error("Invalid saved income.");
+      }
+
+      savedIncome.SetAmount(amount);
+      savedIncome.SetDescription("Monthly Income");
+
+      getline(inFile, line);
+
+      // Reads and validates each saved expense
+      while (getline(inFile, line)) {
+         istringstream expenseData(line);
+
+         if (!(expenseData >> amount >> quoted(category)
+                           >> quoted(description))) {
+            throw runtime_error("Invalid saved expense.");
+         }
+
+         if (!isfinite(amount) || amount <= 0) {
+            throw runtime_error("Invalid expense amount.");
+         }
+
+         if (category != "Needs" && category != "Wants"
+             && category != "Savings") {
+            throw runtime_error("Invalid expense category.");
+         }
+
+         Expense savedExpense;
+
+         savedExpense.SetAmount(amount);
+         savedExpense.SetCategory(category);
+         savedExpense.SetDescription(description);
+
+         savedExpenses.push_back(savedExpense);
+      }
+
+      if (inFile.bad()) {
+         throw runtime_error("Unable to read budget data.");
+      }
+
+      // Replaces the current budget after successful loading
+      monthlyIncome = savedIncome;
+      expenses = savedExpenses;
+
+      cout << "Budget data successfully loaded." << endl;
+   }
+   catch (const exception& excpt) {
+      cout << "Error loading data: " << excpt.what() << endl;
+   }
 }
